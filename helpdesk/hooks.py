@@ -179,6 +179,9 @@ permission_query_conditions = {
     "HD Article Category": "helpdesk.helpdesk.doctype.hd_article_category.hd_article_category.permission_query",
     "HD Saved Reply": "helpdesk.helpdesk.doctype.hd_saved_reply.hd_saved_reply.permission_query",
     "HD Customer": "helpdesk.helpdesk.doctype.hd_customer.hd_customer.permission_query",
+    # Tag Link is world-readable in stock Frappe and leaks document titles
+    # (ticket subjects) across the customer boundary. See helpdesk/extends/tag_link.py.
+    "Tag Link": "helpdesk.extends.tag_link.tag_link_query",
 }
 
 
