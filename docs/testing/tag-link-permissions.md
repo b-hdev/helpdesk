@@ -104,8 +104,7 @@ The complete source is in [Appendix A](#appendix-a-the-fix-source).
 
 ## 3. A clean test environment from scratch
 
-A single disposable container with an un-customized Helpdesk, pinned to the same
-commits as the reference deployment: frappe `v16.65.0`, helpdesk `0503116`,
+A single disposable container with an un-customized Helpdesk, pinned to specific commits: frappe `v16.65.0`, helpdesk `0503116`,
 telephony `99c0c3b`.
 
 ### Prerequisites

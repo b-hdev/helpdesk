@@ -1,6 +1,7 @@
 #!/bin/bash
-# Bench limpo, fixado nos commits da EC2: frappe v16.65.0 (314dec4), helpdesk 0503116, telephony 99c0c3b.
-# Cria um unico site val.localhost, instalacao padrao, SEM nenhuma config FF Tech (baseline vulneravel).
+# Build a clean Frappe bench pinned to specific commits (frappe v16.65.0 / 314dec4,
+# helpdesk 0503116, telephony 99c0c3b) and create a single site, val.localhost,
+# with a stock install and no extra configuration: the baseline the tests start from.
 set -ex
 printf '[client]\nssl=0\nssl-verify-server-cert=0\n' > /home/frappe/.my.cnf
 if [ -f /home/frappe/frappe-bench/.init_done ]; then cd /home/frappe/frappe-bench; exec bench start; fi
