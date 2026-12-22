@@ -179,8 +179,8 @@ permission_query_conditions = {
     "HD Article Category": "helpdesk.helpdesk.doctype.hd_article_category.hd_article_category.permission_query",
     "HD Saved Reply": "helpdesk.helpdesk.doctype.hd_saved_reply.hd_saved_reply.permission_query",
     "HD Customer": "helpdesk.helpdesk.doctype.hd_customer.hd_customer.permission_query",
-    # Tag Link is world-readable in stock Frappe and leaks document titles
-    # (ticket subjects) across the customer boundary. See helpdesk/extends/tag_link.py.
+    # Frappe only filters Tag Link by doctype, which leaks ticket subjects
+    # across the customer boundary. See helpdesk/extends/tag_link.py.
     "Tag Link": "helpdesk.extends.tag_link.tag_link_query",
 }
 
@@ -193,6 +193,7 @@ has_permission = {
     "HD Saved Reply": "helpdesk.helpdesk.doctype.hd_saved_reply.hd_saved_reply.has_permission",
     "HD Customer": "helpdesk.helpdesk.doctype.hd_customer.hd_customer.has_permission",
     "Comment": "helpdesk.extends.comment.has_permission",
+    "Tag Link": "helpdesk.extends.tag_link.has_permission",
 }
 
 override_whitelisted_methods = {

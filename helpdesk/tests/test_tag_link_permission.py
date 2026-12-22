@@ -3,56 +3,57 @@ from frappe.tests.utils import FrappeTestCase
 
 from helpdesk.test_utils import create_agent, create_contact, make_ticket
 
-AGENT_EMAIL = "tag-link-agent@example.com"
-CUSTOMER_A = "tag-link-customer-a@example.com"
-CUSTOMER_B = "tag-link-customer-b@example.com"
-
 
 class TestTagLinkPermission(FrappeTestCase):
-    """`Tag Link` is world-readable in stock Frappe and leaks document titles
-    (ticket subjects) across the customer boundary. `helpdesk.extends.tag_link`
-    registers a permission query that scopes the doctype. These tests guard it."""
+    """Customers must not read or change the `Tag Link` rows of other customers'
+    tickets, which carry the ticket subject. See `helpdesk.extends.tag_link`."""
 
-    @classmethod
-    def setUpClass(cls):
-        super().setUpClass()
-        create_agent(AGENT_EMAIL)
-        create_contact("Customer A", CUSTOMER_A)
-        create_contact("Customer B", CUSTOMER_B)
-        # Two tickets, each tagged, so there is cross-customer data to leak.
-        cls.ticket_a = make_ticket(subject="Secret A", raised_by=CUSTOMER_A)
-        cls.ticket_a.add_tag("tag-a", "Red")
-        cls.ticket_b = make_ticket(subject="Secret B", raised_by=CUSTOMER_B)
-        cls.ticket_b.add_tag("tag-b", "Blue")
+    def setUp(self):
+        run = frappe.generate_hash(length=6)
+        self.agent = create_agent(f"tag-agent-{run}@example.com").name
+        self.customer_a = create_contact(f"A {run}", f"tag-a-{run}@example.com")["user"]
+        self.customer_b = create_contact(f"B {run}", f"tag-b-{run}@example.com")["user"]
+        self.link_a = self._tagged_ticket(self.customer_a, f"Secret A {run}")
+        self.link_b = self._tagged_ticket(self.customer_b, f"Secret B {run}")
 
-    def tearDown(self):
-        frappe.set_user("Administrator")
-
-    def _titles_visible_to(self, user):
-        frappe.set_user(user)
-        rows = frappe.get_list(
-            "Tag Link",
-            filters={"document_type": "HD Ticket"},
-            fields=["document_name", "title"],
+    def _tagged_ticket(self, customer, subject):
+        """Raise a first ticket as `customer`; return its "First Ticket" Tag Link."""
+        with self.set_user(customer):
+            ticket = make_ticket(subject=subject, raised_by=customer)
+        link = frappe.db.get_value(
+            "Tag Link", {"document_type": "HD Ticket", "document_name": ticket.name}
         )
-        return {r.document_name for r in rows}
+        self.assertTrue(link, "the first ticket should have been tagged")
+        return link
 
-    def test_customer_cannot_read_other_tickets_tag_links(self):
-        """A logged-in customer must not enumerate other customers' tickets."""
-        visible = self._titles_visible_to(CUSTOMER_A)
-        self.assertNotIn(self.ticket_b.name, visible)
-        self.assertNotIn(self.ticket_a.name, visible)
+    def _listed_by(self, user):
+        with self.set_user(user):
+            # get_list applies permissions; get_all would ignore them
+            return frappe.get_list("Tag Link", pluck="name", limit=0)
 
-    def test_agent_still_reads_all_tag_links(self):
-        """Desk staff keep full visibility; the agent UI relies on it."""
-        visible = self._titles_visible_to(AGENT_EMAIL)
-        self.assertIn(self.ticket_a.name, visible)
-        self.assertIn(self.ticket_b.name, visible)
+    def test_customer_lists_only_own_tag_links(self):
+        listed = self._listed_by(self.customer_a)
+        self.assertIn(self.link_a, listed)
+        self.assertNotIn(self.link_b, listed)
 
-    def test_direct_report_query_is_scoped(self):
-        """The report/list endpoint used by `/api/resource/Tag Link` is scoped too."""
-        frappe.set_user(CUSTOMER_A)
-        rows = frappe.get_all("Tag Link", fields=["name"])
-        frappe.set_user("Administrator")
-        all_rows = frappe.get_all("Tag Link", fields=["name"])
-        self.assertLess(len(rows), len(all_rows))
+    def test_customer_cannot_read_other_tag_link_by_name(self):
+        with self.set_user(self.customer_a):
+            frappe.get_doc("Tag Link", self.link_a).check_permission("read")
+            with self.assertRaises(frappe.PermissionError):
+                frappe.get_doc("Tag Link", self.link_b).check_permission("read")
+
+    def test_customer_cannot_change_other_tag_link(self):
+        title = frappe.db.get_value("Tag Link", self.link_b, "title")
+        with self.set_user(self.customer_a):
+            doc = frappe.get_doc("Tag Link", self.link_b)
+            doc.title = "Changed"
+            with self.assertRaises(frappe.PermissionError):
+                doc.save()
+        self.assertEqual(frappe.db.get_value("Tag Link", self.link_b, "title"), title)
+
+    def test_agent_reads_all_tag_links(self):
+        listed = self._listed_by(self.agent)
+        self.assertIn(self.link_a, listed)
+        self.assertIn(self.link_b, listed)
+        with self.set_user(self.agent):
+            frappe.get_doc("Tag Link", self.link_b).check_permission("read")
