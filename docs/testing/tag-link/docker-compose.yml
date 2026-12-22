@@ -1,0 +1,17 @@
+name: frappe-val
+services:
+  mariadb:
+    image: mariadb:10.8
+    command: [--character-set-server=utf8mb4, --collation-server=utf8mb4_unicode_ci, --skip-character-set-client-handshake, --skip-innodb-read-only-compressed]
+    environment: {MYSQL_ROOT_PASSWORD: "123"}
+    healthcheck: {test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-p123"], interval: 5s, timeout: 5s, retries: 30}
+  redis:
+    image: redis:alpine
+  frappe:
+    image: frappe/bench:latest
+    command: bash /workspace/init.sh
+    depends_on: {mariadb: {condition: service_healthy}, redis: {condition: service_started}}
+    environment: [SHELL=/bin/bash]
+    working_dir: /home/frappe
+    volumes: [".:/workspace"]
+    ports: ["127.0.0.1:8201:8000"]
